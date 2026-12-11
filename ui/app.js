@@ -1,6 +1,9 @@
 // The page: asks the service for the figures (api/state) and draws them as
-// a table, a row an account coloured by its state, in the window's
-// language. Everything it is given goes in as text, never as markup.
+// magpie's own Usage table draws them — the same markup and class names
+// (its quotatable.js), so that the copies of its rules in style.css draw it
+// alike: a row an account, its figure the share used over a bar in the
+// window's accent, its mark by its name. A row's ground is the account's
+// state. Everything it is given goes in as text, never as markup.
 // Loaded as a plain script after model.js.
 (async () => {
   const U = globalThis.UsageStates;
@@ -21,6 +24,13 @@
   const theme = params.get("theme");
   root.lang = zh ? "zh-CN" : "en";
   root.dataset.theme = theme === "dark" || theme === "light" ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  // the window's own colours, come in the address (page/where.js): magpie's
+  // theme as its window computed it, the accent its reader chose among it.
+  // The stylesheet's are magpie's own for a page opened by itself
+  for (const name of U.TOKENS) {
+    const value = params.get(name);
+    if (value && value.length <= 400 && !/[;{}<>\\]/.test(value)) root.style.setProperty("--" + name, value);
+  }
   document.title = t("用量状态", "Usage states");
   $("title").textContent = t("用量状态", "Usage states");
   $("refresh").textContent = t("刷新", "Refresh");
@@ -33,6 +43,8 @@
   ].map(([state, zhText, enText]) => el("span", "key " + state, t(zhText, enText))));
 
   const num = new Intl.NumberFormat(zh ? "zh-CN" : "en");
+  const clockFmt = new Intl.DateTimeFormat(zh ? "zh-CN" : "en", { hour: "2-digit", minute: "2-digit" });
+  const dayFmt = (options) => new Intl.DateTimeFormat(zh ? "zh-CN" : "en", options);
   const HEADS = { "5 hours": "5 小时", "7 days": "7 天", "1 day": "1 天", Month: "本月" }; // magpie's own names of the lengths
   const UNITS = { credits: "积分" };
   const unit = (u) => (zh ? UNITS[u] : u) || "";
@@ -41,18 +53,64 @@
 
   const pad = (n) => String(n).padStart(2, "0");
   const clock = (at) => `${pad(new Date(at).getHours())}:${pad(new Date(at).getMinutes())}`;
-  // resetClock: when a window starts again — in how long, when that is
-  // under a day; else its day and time
+  // resetClock: when a window starts again — "14:30", "tomorrow 09:00",
+  // "Thu 14:30", else "Oct 12 08:05" — as magpie's table says it
   const resetClock = (at, now) => {
-    const mins = Math.round((at - now) / 60_000);
-    if (mins < 24 * 60) {
-      return mins < 60 ? zh ? `${Math.max(mins, 1)} 分钟` : `${Math.max(mins, 1)}m`
-        : zh ? `${Math.floor(mins / 60)} 小时 ${mins % 60} 分` : `${Math.floor(mins / 60)}h ${mins % 60}m`;
-    }
-    const d = new Date(at);
-    return `${d.getMonth() + 1}-${d.getDate()} ${clock(at)}`;
+    const time = clockFmt.format(at);
+    const day = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const days = Math.round((day(at) - day(now)) / 864e5);
+    if (days <= 0) return time;
+    if (days === 1) return zh ? `明天 ${time}` : `tomorrow ${time}`;
+    if (days <= 6 - ((now.getDay() + 6) % 7)) return dayFmt({ weekday: "short" }).format(at) + " " + time;
+    return dayFmt({ month: "short", day: "numeric" }).format(at) + " " + time;
   };
-  const leftWords = (share) => (zh ? `剩 ${share}%` : `${share}% left`);
+
+  // svg: a stroked path in a 16-box, as magpie's svg() draws one
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = (d, size = 12, stroke = 1.6) => {
+    const box = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+    for (const [k, v] of Object.entries({ viewBox: "0 0 16 16", width: size, height: size })) box.setAttribute(k, String(v));
+    for (const [k, v] of Object.entries({ d, fill: "none", stroke: "currentColor", "stroke-width": stroke, "stroke-linecap": "round", "stroke-linejoin": "round" })) path.setAttribute(k, String(v));
+    box.append(path);
+    return box;
+  };
+  const CHEV_R = "m6.5 4.5 3 3.5-3 3.5";
+
+  // icon: a provider's mark as magpie's icon() draws it for its table — a
+  // colour one a picture, a mono one a mask in the text's colour; a name
+  // that is none of its marks, or one that fails to load, its generic one.
+  // The marks are magpie's own (ui/icons), served as it serves them.
+  const PNG = new Set(["aigocode", "crush", "zcode", "alma", "hanako", "cindy", "lody", "typesafe", "atomcode", "snow", "mlx-serve", "gpustack", "mothx", "zoo-code", "kimi-code-desktop", "catpaw", "openbot", "avibe", "kun", "nowledge-mem", "orca", "pi-desktop", "popagent", "hindsight", "copilot-app"]);
+  const GENERIC = "M8 2.2 13.2 5.1v5.8L8 13.8 2.8 10.9V5.1Z M8 8v5.8 M2.8 5.1 8 8l5.2-2.9";
+  function icon(name) {
+    const box = el("span", "ic");
+    const generic = () => {
+      box.classList.add("generic");
+      box.append(svg(GENERIC, 16, 1.4));
+      return box;
+    };
+    if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name) || name === "generic") return generic();
+    // a mask that fails to load draws nothing, and says nothing: each is tried once
+    const file = `icons/${name}.${PNG.has(name) ? "png" : "svg"}`;
+    const plain = () => box.replaceWith(icon("generic"));
+    box.dataset.icon = name;
+    if (name.endsWith("-color") || PNG.has(name)) {
+      const img = el("img");
+      img.alt = "";
+      img.draggable = false;
+      img.addEventListener("error", plain, { once: true });
+      img.src = file;
+      box.append(img);
+    } else {
+      const mask = el("span", "mask");
+      mask.style.setProperty("--i", `url("${new URL(file, document.baseURI).href}")`);
+      box.append(mask);
+      const probe = new Image();
+      probe.addEventListener("error", plain, { once: true });
+      probe.src = file;
+    }
+    return box;
+  }
 
   // windowText: a window's figure in words, when it has no share
   const windowText = (w) => {
@@ -61,41 +119,38 @@
     return w.display || t("没有读数", "No allowance reported");
   };
 
-  // windowCell: a window's share left, its bar, its count when the vendor
-  // gives one, and when it starts again; named when its column doesn't
-  // say what it is
+  // windowCell: a window's share used and its bar, a team's credits, and
+  // when it starts again; named when its column doesn't say what it is
   function windowCell({ w, name }, now) {
-    const box = el("div", "win");
-    const share = U.left(w);
-    const text = share == null ? windowText(w) : leftWords(share);
-    const figure = el("span", "n", text);
-    if (U.alarm(w, now)) figure.classList.add("spent");
-    const fig = el("div", "fig");
-    fig.append(figure);
-    if (name) fig.append(el("span", "wname", name));
-    box.append(fig);
-    if (share != null) {
-      const track = el("div", "track");
+    const box = el("div", "qt-win");
+    const used = U.used(w);
+    const top = el("div", "qt-fig");
+    if (name) top.append(el("span", "qt-name", name), " ");
+    top.append(el("span", "qt-n", used == null ? windowText(w) : used + "%"));
+    box.append(top);
+    const notes = [];
+    if (used != null) {
+      const track = el("div", "quota-track");
       const fill = el("i");
-      fill.style.width = share + "%";
+      fill.style.width = used + "%";
       track.append(fill);
       box.append(track);
+      if (U.alarm(w, now)) box.classList.add("qt-spent");
+      notes.push(t(`已用 ${used}%`, `${used}% used`));
     }
-    const notes = [];
-    if (w.amount != null && w.limit > 0) {
-      const counted = `${num.format(w.amount)} / ${num.format(w.limit)} ${unit(w.unit)}`.trim();
+    if (w.amount != null && w.limit != null) {
+      const counted = zh ? `剩 ${num.format(w.amount)} / 已用 ${num.format(w.limit)} ${unit(w.unit)}`.trim()
+        : `${num.format(w.amount)} left / ${num.format(w.limit)} used`;
       notes.push(counted);
-      box.append(el("div", "sub", counted));
+      box.append(el("div", "qt-count", counted));
     }
     if (w.resetsAt) {
       const at = Date.parse(w.resetsAt);
-      const when = at > now ? resetClock(at, now) : t("重置时间已过", "Reset time passed");
-      const long = at - now >= 24 * 3600_000;
-      const said = zh ? (long ? `${when} 重置` : `${when} 后重置`) : long ? `resets ${when}` : `resets in ${when}`;
-      notes.push(said);
-      box.append(el("div", "sub", said));
+      const said = at > now ? resetClock(new Date(at), new Date(now)) : t("重置时间已过", "Reset time passed");
+      notes.push(t("重置 ", "resets ") + said);
+      box.append(el("div", "qt-reset", said));
     }
-    box.title = [w.name, text, ...notes].filter(Boolean).join(" · ");
+    box.title = [w.name, ...notes].filter(Boolean).join(" · ");
     return box;
   }
 
@@ -106,18 +161,21 @@
     return message.length > 90 ? message.slice(0, 90) + "…" : message || t("没有读到额度", "Allowance unavailable");
   };
 
-  // who: a row's first cell — the provider, or the account under a provider
-  // with several — its plan, and what else is to be said of it
+  // who: a row's first cell, as magpie's table has it — the provider's mark
+  // and name (an account's own name is in the Account column), its plan,
+  // and what else is to be said of it
   function who(row, state, account) {
-    const td = el("td", "sub");
-    const id = el("div", "id");
-    id.append(el("b", "", account ? row.user : row.name || row.provider));
-    if (state === "on" || state === "out") id.append(el("i", "dot"));
-    if (row.off) id.append(el("span", "badge off", t("已关闭", "Switched off")));
-    td.append(id);
-    if (row.plan || row.team || (row.user && !account)) {
-      const plan = el("div", "plan");
+    const td = el("td", "qt-sub");
+    if (!account) {
+      const id = el("div", "qt-id");
+      id.append(icon(row.icon), el("b", "", row.name || row.provider));
+      if (state === "off") id.append(el("span", "badge off", t("已关闭", "Switched off")));
+      td.append(id);
+    }
+    if (row.plan || row.team) {
+      const plan = el("span", "plan");
       if (row.team) {
+        // what magpie's own page shows for the same key: the person's plan
         const badge = el("span", "badge team", t("团队套餐", "Team plan"));
         const own = (row.magpie?.windows || []).map((w) => `${HEADS[w.name] || w.name} ${Math.round(w.used ?? 0)}%`).join(" · ");
         badge.title = t("按团队的额度接口查询（type=2）。magpie 自己的用量页按个人套餐显示",
@@ -125,13 +183,12 @@
         plan.append(badge);
       }
       plan.append(row.plan || "");
-      if (row.user && !account) plan.append(el("span", "account", row.user));
       td.append(plan);
     }
     const warn = row.teamError
       ? t("团队额度没读到，下面是 magpie 显示的个人套餐：", "The team's quota wasn't read; magpie's reading of the personal plan follows: ") + row.teamError
       : row.ownError ? t("额度没读到：", "Allowance not read: ") + row.ownError : "";
-    if (warn) td.append(el("div", "note", warn));
+    if (warn) td.append(el("span", "plan note", warn));
     return td;
   }
 
@@ -140,8 +197,8 @@
   // draw: the heading's counts, and the table
   function draw(data) {
     const now = Date.parse(data.now) || Date.now();
-    const { columns, more, groups, counts } = U.build(Array.isArray(data.rows) ? data.rows : [], now);
-    const span = columns.length + (more ? 1 : 0);
+    const { columns, more, groups, counts, accounts } = U.build(Array.isArray(data.rows) ? data.rows : [], now);
+    const span = columns.length + (more ? 1 : 0); // the cells a message takes the place of
     const total = counts.on + counts.out + counts.off + counts.err;
 
     $("count").textContent = [
@@ -157,25 +214,27 @@
     notice.textContent = data.gateway?.error ? t("连不上 magpie 的网关：", "magpie's gateway didn't answer: ") + data.gateway.error : "";
     notice.hidden = !data.gateway?.error;
 
-    const table = el("table");
+    const wrap = el("div", "qt-wrap");
+    const table = el("table", "qt" + (groups.some((g) => g.several) ? " grouped" : ""));
     const head = el("tr");
-    head.append(el("th", "sub", t("供应商", "Subscription")));
-    for (const c of columns) head.append(el("th", "w", HEADS[c.head] || c.head));
-    if (more) head.append(el("th", "w", t("其他", "Other")));
-    const headRow = el("thead");
-    headRow.append(head);
-    table.append(headRow);
+    head.append(el("th", "qt-sub", t("供应商", "Subscription")));
+    if (accounts) head.append(el("th", "qt-acct", t("账号", "Account")));
+    for (const c of columns) head.append(el("th", "qt-w", HEADS[c.head] || c.head));
+    if (more) head.append(el("th", "qt-w", t("其他", "Other")));
+    const thead = el("thead");
+    thead.append(head);
+    table.append(thead);
 
     const body = el("tbody");
-    // bar: a share left, drawn small, for a provider's accounts together
-    const bar = (share) => {
-      const box = el("div", "win");
-      const track = el("div", "track");
+    // bar: a column's share over a provider's accounts together, their mean
+    const bar = (used) => {
+      const box = el("div", "qt-win");
+      const fig = el("div", "qt-fig");
+      fig.append(el("span", "qt-n", used + "%"));
+      const track = el("div", "quota-track");
       const fill = el("i");
-      fill.style.width = share + "%";
+      fill.style.width = used + "%";
       track.append(fill);
-      const fig = el("div", "fig");
-      fig.append(el("span", "n", leftWords(share)));
       box.append(fig, track);
       return box;
     };
@@ -184,23 +243,31 @@
         // a provider's accounts are one row, as its worst account, folded
         // until it is clicked
         const open = opened.has(g.provider);
-        const tr = el("tr", "group " + g.state);
-        const td = el("td", "sub");
-        const fold = el("button", "fold");
+        const tr = el("tr", "qt-group qt-" + g.state);
+        tr.dataset.provider = g.provider;
+        const sub = el("td", "qt-sub");
+        const fold = el("button", "qt-id qt-fold");
         fold.type = "button";
         fold.setAttribute("aria-expanded", String(open));
-        fold.append(el("span", "chev", open ? "▾" : "▸"), el("b", "", g.name));
+        const chev = el("span", "chev");
+        chev.append(svg(CHEV_R, 10, 1.6));
+        fold.append(chev, icon(g.rows[0].row.icon), el("b", "", g.name));
         if (g.off) fold.append(el("span", "badge off", t("已关闭", "Switched off")));
-        td.append(fold, el("span", "plan", t(`${g.rows.length} 个账号`, `${g.rows.length} accounts`)));
-        tr.append(td);
+        sub.append(fold);
+        const count = t(`${g.rows.length} 个账号`, `${g.rows.length} accounts`);
+        if (accounts) tr.append(sub, el("td", "qt-acct qt-count", count));
+        else {
+          sub.append(el("span", "plan qt-count", count));
+          tr.append(sub);
+        }
         for (const c of columns) {
-          const mean = U.mean(g.rows, c.key);
-          const cell = el("td", "w");
-          if (mean != null) cell.append(bar(mean));
+          const left = U.mean(g.rows, c.key);
+          const cell = el("td", "qt-w");
+          if (left != null) cell.append(bar(100 - left));
           tr.append(cell);
         }
-        if (more) tr.append(el("td", "w"));
-        fold.onclick = () => {
+        if (more) tr.append(el("td", "qt-w qt-other"));
+        tr.onclick = () => {
           if (opened.has(g.provider)) opened.delete(g.provider);
           else opened.add(g.provider);
           draw(last);
@@ -210,27 +277,33 @@
       }
       for (const r of g.rows) {
         const { row } = r;
-        const tr = el("tr", r.state + (g.several ? " kid" : ""));
+        const tr = el("tr", "qt-" + r.state + (g.several ? " qt-kid" : ""));
+        tr.dataset.provider = row.provider;
         tr.append(who(row, r.state, g.several));
+        if (accounts) {
+          const a = el("td", "qt-acct");
+          a.append(el("div", "subscription-account", row.user || ""));
+          tr.append(a);
+        }
         if (r.state === "err") {
-          const message = el("td", "msg", shortError(row));
+          const message = el("td", "qt-msg", shortError(row));
           message.colSpan = span;
           message.title = row.teamError || row.error || "";
           tr.append(message);
         } else if (row.balance && !r.ws.length) {
-          const balance = el("td", "msg", row.balance + t(" 剩", " left"));
+          const balance = el("td", "qt-msg", row.balance + t(" 剩", " left"));
           balance.colSpan = span;
           tr.append(balance);
         } else {
           for (const c of columns) {
-            const cell = el("td", "w");
+            const cell = el("td", "qt-w");
             for (const item of r.cols.get(c.key) || []) cell.append(windowCell(item, now));
             tr.append(cell);
           }
           if (more) {
-            const cell = el("td", "w");
+            const cell = el("td", "qt-w qt-other");
             for (const item of r.extra) cell.append(windowCell(item, now));
-            if (row.balance && r.ws.length) cell.append(el("div", "sub", row.balance + t(" 剩", " left")));
+            if (row.balance && r.ws.length) cell.append(el("div", "qt-fig", row.balance + t(" 剩", " left")));
             tr.append(cell);
           }
         }
@@ -238,17 +311,18 @@
       }
     }
     if (!groups.length) {
-      const message = el("td", "msg", t("没有可显示的额度", "No allowance to show"));
-      message.colSpan = 1 + span;
+      const message = el("td", "qt-msg", t("没有可显示的额度", "No allowance to show"));
+      message.colSpan = 1 + span + (accounts ? 1 : 0);
       const empty = el("tr");
       empty.append(message);
       body.append(empty);
     }
     table.append(body);
-    const scroller = $("scroller");
-    const top = scroller.scrollTop;
-    $("table").replaceChildren(table);
-    scroller.scrollTop = top;
+    wrap.append(table);
+    const holder = $("table");
+    const top = holder.querySelector(".qt-wrap")?.scrollTop ?? 0;
+    holder.replaceChildren(wrap);
+    wrap.scrollTop = top;
   }
 
   let busy = false;

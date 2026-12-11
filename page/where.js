@@ -2,6 +2,8 @@
 // so the tests can load this file alone.
 globalThis.UsageStatesBoot = (function () {
   const DEFAULT_PORT = 3462; // package.json's magpie.page.service.port
+  // the window's colours its theme carries (ui/model.js has the same list)
+  const TOKENS = ["bg", "card", "fg", "fg-2", "muted", "faint", "line", "accent", "accent-soft", "accent-fg", "green", "red", "amber", "font", "code"];
   const WORDS = {
     zh: { title: "用量状态", say: "正在打开…", hint: "一直在等？插件的端口可能被占用了：在插件的选项里换一个。" },
     en: { title: "Usage states", say: "Opening…", hint: "Still waiting? The plugin's port may be taken: change it in the plugin's options." },
@@ -23,15 +25,18 @@ globalThis.UsageStatesBoot = (function () {
   };
 
   // where(magpie, href, language) is { url, words }: the service's address
-  // with the window's language and theme, and the words in that language.
+  // with the window's language and theme — and the colours its theme is
+  // made of, which magpie computes from the accent its reader chose — and
+  // the words in that language.
   async function where(magpie, href, language = "") {
-    let lang = "", dark = null, service = "";
+    let lang = "", dark = null, service = "", tokens = null;
     let port = DEFAULT_PORT;
     if (magpie) {
       const theme = await inTime(magpie.ready, 2500);
       if (theme) {
         lang = String(theme.lang || "");
         dark = typeof theme.dark === "boolean" ? theme.dark : null;
+        tokens = theme.tokens && typeof theme.tokens === "object" ? theme.tokens : null;
       }
       const n = Number((await inTime(magpie.options?.get?.(), 1000))?.port);
       if (Number.isInteger(n) && n > 0 && n < 65536) port = n;
@@ -41,8 +46,12 @@ globalThis.UsageStatesBoot = (function () {
     const url = new URL(service || `http://127.0.0.1:${port}/`);
     url.searchParams.set("lang", zh ? "zh" : "en");
     if (dark !== null) url.searchParams.set("theme", dark ? "dark" : "light");
+    for (const name of TOKENS) {
+      const value = tokens?.[name];
+      if (typeof value === "string" && value.trim() !== "" && value.length <= 400) url.searchParams.set(name, value);
+    }
     return { url: url.href, words: zh ? WORDS.zh : WORDS.en };
   }
 
-  return { DEFAULT_PORT, where };
+  return { DEFAULT_PORT, TOKENS, where };
 })();

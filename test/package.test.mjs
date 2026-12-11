@@ -78,7 +78,10 @@ test("the page reaches no network of its own: only the service's one route, and 
       assert.match(url, /^api\/state/, `${file}: the service's own route, by a relative address`);
     }
     assert.doesNotMatch(source, /\b(innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval|new Function)\b/, `${file}: text only`);
-    for (const [, host] of source.matchAll(/https?:\/\/([\w.-]+)/g)) assert.equal(host, "127.0.0.1", `${file}: no address but this computer's`);
+    for (const [, host] of source.matchAll(/https?:\/\/([\w.-]+)/g)) {
+      if (host === "www.w3.org") continue; // the name of the element an svg is made in, not an address
+      assert.equal(host, "127.0.0.1", `${file}: no address but this computer's`);
+    }
     assert.doesNotMatch(source, /\bWebSocket\b|\bEventSource\b|sendBeacon|localStorage|sessionStorage|document\.cookie/, `${file}: no other way out`);
   }
 });
@@ -91,6 +94,24 @@ test("the service asks the network for Zhipu's usage API alone, and magpie's gat
     assert.equal(file, "lib/zhipu.mjs", `${file} names ${host}: only the usage API's file may name another computer`);
     assert.ok(host === "open.bigmodel.cn" || host === "api.z.ai", `${file}: ${host}`);
   }
+});
+
+test("the marks are magpie's own: every kind its table names a mark by is served, and by that name alone", () => {
+  // magpie's icon(): these are pictures, the rest masks
+  const pictures = [.../const PNG = new Set\(\[([^\]]*)\]/.exec(read("ui/app.js"))[1].matchAll(/"([a-z0-9-]+)"/g)].map(([, n]) => n);
+  const marks = new Set(readdirSync(join(ROOT, "ui/icons")));
+  for (const name of pictures) assert.ok(marks.has(`${name}.png`), `${name}: magpie draws it from a png`);
+  assert.ok(marks.has("zai.svg") && marks.has("generic.svg") === false, "a mono mark is a mask; magpie's generic one is drawn, not a file");
+  assert.ok(readFileSync(join(ROOT, "LICENSE"), "utf8").includes("yetone"), "its licence is kept with them");
+});
+
+test("the colours the window sends are the ones the page sets on itself", () => {
+  vm.runInThisContext(read("page/where.js"), { filename: "where.js" });
+  vm.runInThisContext(read("ui/model.js"), { filename: "model.js" });
+  assert.deepEqual(globalThis.UsageStatesBoot.TOKENS, globalThis.UsageStates.TOKENS);
+  for (const name of ["accent", "card", "font", "green", "red"]) assert.ok(globalThis.UsageStates.TOKENS.includes(name), name);
+  const page = read("ui/style.css");
+  for (const name of ["accent", "pill", "card", "green-soft", "red-soft"]) assert.match(page, new RegExp(`--${name}: `), `the stylesheet has magpie's --${name} for a page opened by itself`);
 });
 
 test("nothing of anyone's own is in the repository", () => {

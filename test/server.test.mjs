@@ -160,3 +160,21 @@ test("a port another of this plugin holds is taken over once it lets go; another
   const err = await startServer({ port: other.address().port, configDir: tmpdir(), gateways: ["http://127.0.0.1:1"], fetchImpl: async () => json({}) }).then(() => null, (e) => e);
   assert.match(err.message, new RegExp(`^port ${other.address().port} is taken by another program\\. Set this plugin's "port" option to a free one: magpie plugin options ${NAME}`));
 });
+
+test("a provider's mark: magpie's own, by its name and kind; no other file of the plugin's is one", async (t) => {
+  const { port } = await start(t);
+  const svg = await raw(port, "/icons/zai.svg");
+  assert.equal(svg.status, 200);
+  assert.match(svg.headers["content-type"], /^image\/svg\+xml/);
+  assert.match(svg.body, /<svg/);
+  assert.equal((await raw(port, "/icons/zcode.png")).headers["content-type"], "image/png");
+  assert.match((await raw(port, "/icons/zai.svg")).headers["cache-control"], /max-age=3600/);
+  // a mask is asked for across origins, as a fetch is; the page's frame is of the origin "null".
+  // Said whichever way the mark is asked for: a browser keeps a picture it
+  // took of one (no origin said) and gives it to the mask's ask after
+  assert.equal((await raw(port, "/icons/zai.svg", { Origin: "null" })).headers["access-control-allow-origin"], "null");
+  assert.equal((await raw(port, "/icons/zai.svg")).headers["access-control-allow-origin"], "null");
+  for (const path of ["/icons/no-such-mark.svg", "/icons/zai.png", "/icons/zai.svg/", "/icons/../package.json", "/ui/index.html", "/package.json", "/lib/server.mjs"]) {
+    assert.equal((await raw(port, path)).status, 404, path);
+  }
+});

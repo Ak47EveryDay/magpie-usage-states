@@ -28,6 +28,16 @@ test("in the desktop window it goes to this computer, at the plugin's port", asy
   assert.equal((await BOOT.where(bridge({ lang: "en", dark: false }, {}, "javascript:alert(1)"), PAGE)).url, `http://127.0.0.1:${BOOT.DEFAULT_PORT}/?lang=en&theme=light`);
 });
 
+test("the window's colours go along, for the page to draw in the accent its reader chose", async () => {
+  const tokens = { bg: "#f4f4f6", accent: "#2563eb", "accent-soft": "#dbeafe", font: '-apple-system, "Segoe UI", sans-serif', pane: "#ffffff" };
+  const url = new URL((await BOOT.where(bridge({ lang: "en", dark: false, tokens }, {}), PAGE)).url);
+  assert.equal(url.searchParams.get("accent"), "#2563eb");
+  assert.equal(url.searchParams.get("font"), '-apple-system, "Segoe UI", sans-serif');
+  assert.equal(url.searchParams.has("pane"), false, "what the page doesn't draw with isn't sent");
+  const odd = new URL((await BOOT.where(bridge({ lang: "en", tokens: { accent: "", muted: 7, bg: "x".repeat(401), red: "#f00" } }, {}), PAGE)).url);
+  assert.deepEqual([...odd.searchParams.keys()].filter((k) => k !== "lang"), ["red"], "an empty one, a number or too long a one is left to the stylesheet");
+});
+
 test("zh-TW is Chinese too; a theme not told is left to the page", async () => {
   assert.equal((await BOOT.where(bridge({ lang: "zh-TW" }, {}), PAGE)).words.title, "用量状态");
   assert.equal((await BOOT.where(bridge({ lang: "de" }, {}), PAGE)).url, `http://127.0.0.1:${BOOT.DEFAULT_PORT}/?lang=en`);

@@ -89,3 +89,13 @@ test("readCards: the readings the gateway kept, as it sends them", async () => {
   assert.equal(await readCards("http://127.0.0.1:4000", { fetchImpl: said }).then(() => null, (e) => e.message), "gateway answered 401");
   assert.equal(await readCards("http://127.0.0.1:4000", { fetchImpl: async () => json({ object: "list" }) }).then(() => null, (e) => e.message), "the gateway's quotas aren't a list");
 });
+test("readProviders: a provider's mark, a name of one of magpie's own, when it has one", (t) => {
+  const made = mkdtempSync(join(tmpdir(), "usage-states-"));
+  t.after(() => rmSync(made, { recursive: true, force: true }));
+  writeFileSync(join(made, "providers.json"), JSON.stringify({ providers: [
+    { id: "off-c", name: "关着的", key: "fake-off-key", off: true, icon: "zai" },
+    { id: "odd-d", name: "别处的图", key: "fake-odd-key", icon: "https://marks.example.test/zai.svg" },
+    { id: "none-e", name: "没有图", key: "fake-none-key" },
+  ] }));
+  assert.deepEqual(readProviders(made).map((p) => [p.id, p.icon]), [["off-c", "zai"], ["odd-d", undefined], ["none-e", undefined]], "a name alone: nothing the page would load from elsewhere");
+});

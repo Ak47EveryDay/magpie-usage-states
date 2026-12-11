@@ -20,7 +20,10 @@ This page asks the team query itself for every provider that names its team.
 
 - **A row an account**: the provider (and the account, when it has several), its
   plan, and a column per window length — 5 hours, 7 days, a month — with the share
-  left, a bar, and when it starts again.
+  used over a bar, and when it starts again.
+- **Drawn as magpie's own Usage table is**: its rules, its provider marks, its
+  type, and its accent — the colours are the window's own, as magpie computed
+  them, whichever accent was chosen in Appearance.
 - **A row's ground is its state**, the alarm first:
   - green — on, with something left;
   - red — a window that stops the account is at 0%, and its reset hasn't come;
@@ -90,6 +93,12 @@ The host part:
    organization and project in two headers, once a minute at most per key;
 3. gives the page the figures.
 
+The look is magpie's own. `ui/style.css` carries the rules that draw its Usage
+table as they stand, and `ui/icons` its provider marks, both taken from magpie
+0.1.6167 (MIT; the notices in `LICENSE` say which parts). Before the frame goes
+to the service, it reads the window's theme off the bridge, and the address it
+goes to carries the colours the window computed; the page draws with those.
+
 **No key reaches the page.** The key and the team's IDs stay in the host part; the
 page is told parsed windows and names only, in an allow-list. The service answers
 only this computer, checks `Host` (so a page from another site rebinding a name to
@@ -139,8 +148,10 @@ Plugins (each `magpie` command in a terminal loads a folder as it is now).
 - **指定团队**：在本页不用填任何东西。在 magpie 里打开对应的智谱 / Z.ai 供应商，填上团队的**组织 ID 和项目 ID**（即 `providers.json` 里的 `zhipuTeam`），本页会读取。
 - **安全**：Key 和团队 ID 只留在 magpie 插件宿主的进程里，不交给页面；发出的请求只有到智谱额度接口的查询，不写任何文件。
 - **不影响 magpie 更新**：magpie 更新前会先收掉插件宿主，新版起来后再把本插件的服务拉起来；服务只在 127.0.0.1 的一个端口上监听，不占网关的任何请求。
+- **样子**：和 magpie 自己的用量表一致（照搬它的样式规则和供应商图标），进度条用窗口的强调色；如果你在 magpie 里换过强调色，这里跟着变。
 - **做不到的**：本页只负责显示，不改变 magpie 自己的路由——magpie 仍按个人套餐的读数判断团队 Key 能不能用。
 
 ## Licence
 
-MIT
+MIT. Parts of it are from [magpie](https://github.com/yetone/magpie), under its
+MIT licence; `LICENSE` says which.
