@@ -125,10 +125,12 @@ button:focus-visible { outline: var(--ring-w) solid var(--accent); outline-offse
    at work is green, one whose five hours or week are used up is red, one
    switched off is the plain card with its name greyed. The alarm comes
    first — a used-up allowance is why nothing can be sent there, whether
-   the switch is on or off. The reading says it too: the figure at 100%
-   used is red, and a dot by the name repeats the row's colour for a
+   the switch is on or off. The reading says it too: the figure at 0%
+   left is red, and a dot by the name repeats the row's colour for a
    reader who scans the first column alone (colour never the only sign:
-   off carries its word). ---- */
+   off carries its word). An account at work has its dot breathing, a
+   light seen on; one used up keeps still — it is the news, and is read
+   at a glance where nothing else moves. ---- */
 .qt tbody tr > td, .qt tbody tr > td.qt-sub { background: var(--qt-bg, var(--card)); }
 .qt tbody tr.qt-on { --qt-bg: color-mix(in srgb, var(--green-soft) 45%, var(--card)); }
 .qt tbody tr.qt-out { --qt-bg: color-mix(in srgb, var(--red-soft) 88%, var(--card)); }
@@ -136,8 +138,11 @@ button:focus-visible { outline: var(--ring-w) solid var(--accent); outline-offse
 .qt tbody tr.qt-on .qt-id::after, .qt tbody tr.qt-out .qt-id::after {
   content: ""; width: 6px; height: 6px; border-radius: 50%; margin-left: 4px; flex: none;
 }
-.qt tbody tr.qt-on .qt-id::after { background: var(--green); }
+.qt tbody tr.qt-on .qt-id::after { background: var(--green); animation: usage-states-on 1.8s ease-in-out infinite; }
 .qt tbody tr.qt-out .qt-id::after { background: var(--red); }
+@keyframes usage-states-on { 0%, 100% { opacity: 1; } 50% { opacity: .15; } }
+/* a reader whose system asks for less movement gets a still one */
+@media (prefers-reduced-motion: reduce) { .qt tbody tr.qt-on .qt-id::after { animation: none; } }
 .qt tbody tr.qt-off .qt-id b, .qt tbody tr.qt-err .qt-id b { color: var(--muted); }
 .qt tbody tr.qt-off .badge.off, .qt tbody tr.qt-err .badge.off { margin-left: 6px; }
 .qt-win.qt-spent .qt-n { color: var(--qt-fg-out); font-weight: 700; }

@@ -25,7 +25,7 @@ This page asks the team query itself for every provider that names its team.
   type, and its accent — the colours are the window's own, as magpie computed
   them, whichever accent was chosen in Appearance.
 - **A row's ground is its state**, the alarm first:
-  - green — on, with something left;
+  - green — on, with something left; its dot breathes, a light seen on;
   - red — a window that stops the account is at 0%, and its reset hasn't come;
     whatever the switch says;
   - white, the name greyed — switched off. A switched-off key whose Zhipu plan
