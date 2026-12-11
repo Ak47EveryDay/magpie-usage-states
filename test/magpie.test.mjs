@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BIGMODEL, ZAI } from "../lib/zhipu.mjs";
-import { configFolder, gatewayCandidates, readCards, readProviders } from "../lib/magpie.mjs";
+import { configFolder, gatewayCandidates, readCards, readMarks, readProviders } from "../lib/magpie.mjs";
 
 const gone = (t, dir) => t.after(() => rmSync(dir, { recursive: true, force: true }));
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -98,4 +98,20 @@ test("readProviders: a provider's mark, a name of one of magpie's own, when it h
     { id: "none-e", name: "没有图", key: "fake-none-key" },
   ] }));
   assert.deepEqual(readProviders(made).map((p) => [p.id, p.icon]), [["off-c", "zai"], ["odd-d", undefined], ["none-e", undefined]], "a name alone: nothing the page would load from elsewhere");
+});
+
+test("readMarks: the mark magpie's own Usage page gives each provider, from its last readings", (t) => {
+  const made = mkdtempSync(join(tmpdir(), "usage-states-"));
+  gone(t, made);
+  assert.deepEqual([...readMarks(made)], [], "no readings kept yet: nothing");
+  writeFileSync(join(made, "quotas.json"), JSON.stringify({
+    "workbuddy/one": { at: "2026-12-11T03:00:00.000Z", quota: { provider: "workbuddy", name: "WorkBuddy", icon: "workbuddy-color", user: "one", windows: [] }, spans: [] },
+    "a/two": { at: "2026-12-11T03:00:00.000Z", quota: { provider: "a", icon: "https://marks.example.test/a.svg", windows: [] } },
+    "b/three": { at: "2026-12-11T03:00:00.000Z", quota: { provider: "b", icon: "generic" } },
+    "c/four": { at: "2026-12-11T03:00:00.000Z", quota: { icon: "c-color" } },
+    "d/five": "not an entry",
+  }));
+  assert.deepEqual([...readMarks(made)], [["workbuddy", "workbuddy-color"]], "a name of one of magpie's marks by provider id; an address, its generic one and a card with no provider are left out");
+  writeFileSync(join(made, "quotas.json"), "{not json");
+  assert.deepEqual([...readMarks(made)], []);
 });

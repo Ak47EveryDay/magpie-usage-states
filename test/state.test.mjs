@@ -176,3 +176,14 @@ test("state: a gateway that doesn't answer is said, and the rows it has without 
   assert.equal(got.rows[0].name, "团队A", "named from providers.json");
   assert.equal(got.rows[0].plan, "GLM Coding Team");
 });
+
+test("state: a provider with no mark of its own has the one magpie's own page gives it", async (t) => {
+  const { dir, options } = await fakeMagpie(t);
+  writeFileSync(join(dir, "quotas.json"), JSON.stringify({
+    "sub/someone": { at: "2026-12-11T03:00:00.000Z", quota: { provider: "sub", name: "订阅", icon: "openai", user: "someone", windows: [] }, spans: [] },
+    "other-off/x": { at: "2026-12-11T03:00:00.000Z", quota: { provider: "other-off", icon: "https://marks.example.test/a.svg" } },
+  }));
+  const { rows } = await createStateReader(options)();
+  assert.deepEqual(rows.filter((r) => ["sub", "other-off", "own-off"].includes(r.provider)).map((r) => [r.provider, r.icon ?? null]),
+    [["sub", "openai"], ["own-off", null], ["other-off", null]], "a card's row has it; one that is no mark of magpie's is left out");
+});

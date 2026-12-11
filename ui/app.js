@@ -1,9 +1,10 @@
 // The page: asks the service for the figures (api/state) and draws them as
 // magpie's own Usage table draws them — the same markup and class names
 // (its quotatable.js), so that the copies of its rules in style.css draw it
-// alike: a row an account, its figure the share used over a bar in the
+// alike: a row an account, its figure the share left over a bar in the
 // window's accent, its mark by its name. A row's ground is the account's
-// state. Everything it is given goes in as text, never as markup.
+// state — its figure the share left, as the vendor's own page says it.
+// Everything it is given goes in as text, never as markup.
 // Loaded as a plain script after model.js.
 (async () => {
   const U = globalThis.UsageStates;
@@ -51,6 +52,7 @@
   const opened = new Set(); // the providers whose accounts are unfolded
   let reloaded = 0;
 
+  const leftWords = (share) => (zh ? `剩 ${share}%` : `${share}% left`);
   const pad = (n) => String(n).padStart(2, "0");
   const clock = (at) => `${pad(new Date(at).getHours())}:${pad(new Date(at).getMinutes())}`;
   // resetClock: when a window starts again — "14:30", "tomorrow 09:00",
@@ -123,24 +125,25 @@
   // when it starts again; named when its column doesn't say what it is
   function windowCell({ w, name }, now) {
     const box = el("div", "qt-win");
-    const used = U.used(w);
+    const left = U.left(w);
     const top = el("div", "qt-fig");
     if (name) top.append(el("span", "qt-name", name), " ");
-    top.append(el("span", "qt-n", used == null ? windowText(w) : used + "%"));
+    top.append(el("span", "qt-n", left == null ? windowText(w) : leftWords(left)));
     box.append(top);
     const notes = [];
-    if (used != null) {
+    if (left != null) {
       const track = el("div", "quota-track");
       const fill = el("i");
-      fill.style.width = used + "%";
+      fill.style.width = left + "%";
       track.append(fill);
       box.append(track);
       if (U.alarm(w, now)) box.classList.add("qt-spent");
-      notes.push(t(`已用 ${used}%`, `${used}% used`));
+      notes.push(leftWords(left));
     }
     if (w.amount != null && w.limit != null) {
-      const counted = zh ? `剩 ${num.format(w.amount)} / 已用 ${num.format(w.limit)} ${unit(w.unit)}`.trim()
-        : `${num.format(w.amount)} left / ${num.format(w.limit)} used`;
+      // a team's credits: what's left of the window's whole count
+      const counted = zh ? `剩 ${num.format(w.amount)} / 共 ${num.format(w.limit)} ${unit(w.unit)}`.trim()
+        : `${num.format(w.amount)} of ${num.format(w.limit)} ${unit(w.unit) || "credits"} left`;
       notes.push(counted);
       box.append(el("div", "qt-count", counted));
     }
@@ -227,13 +230,13 @@
 
     const body = el("tbody");
     // bar: a column's share over a provider's accounts together, their mean
-    const bar = (used) => {
+    const bar = (left) => {
       const box = el("div", "qt-win");
       const fig = el("div", "qt-fig");
-      fig.append(el("span", "qt-n", used + "%"));
+      fig.append(el("span", "qt-n", leftWords(left)));
       const track = el("div", "quota-track");
       const fill = el("i");
-      fill.style.width = used + "%";
+      fill.style.width = left + "%";
       track.append(fill);
       box.append(fig, track);
       return box;
@@ -263,7 +266,7 @@
         for (const c of columns) {
           const left = U.mean(g.rows, c.key);
           const cell = el("td", "qt-w");
-          if (left != null) cell.append(bar(100 - left));
+          if (left != null) cell.append(bar(left));
           tr.append(cell);
         }
         if (more) tr.append(el("td", "qt-w qt-other"));

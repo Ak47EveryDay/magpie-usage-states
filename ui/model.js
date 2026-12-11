@@ -17,9 +17,6 @@ globalThis.UsageStates = (function () {
   const noShare = (w) => !!w.text || w.used == null || w.balance != null;
   // left: the share a window has left, 0-100; null when it has none
   const left = (w) => (noShare(w) ? null : 100 - round(w.used));
-  // used: the share a window has used, 0-100 — what magpie's own table
-  // figures and bars it by; null when it has none
-  const used = (w) => (noShare(w) ? null : round(w.used));
 
   // spanOf: a window's length in hours from its name ("5 hours", "Weekly",
   // "MCP · Month" by a part of it); Infinity when its name says none
@@ -148,5 +145,5 @@ globalThis.UsageStates = (function () {
     return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
   }
 
-  return { alarm, state, left, used, noShare, TOKENS, columnOf, build, mean };
+  return { alarm, state, left, noShare, TOKENS, columnOf, build, mean };
 })();
