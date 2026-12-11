@@ -1,0 +1,48 @@
+// Where the frame goes, and the words to say while it is on its way: pure,
+// so the tests can load this file alone.
+globalThis.UsageStatesBoot = (function () {
+  const DEFAULT_PORT = 3462; // package.json's magpie.page.service.port
+  const WORDS = {
+    zh: { title: "用量状态", say: "正在打开…", hint: "一直在等？插件的端口可能被占用了：在插件的选项里换一个。" },
+    en: { title: "Usage states", say: "Opening…", hint: "Still waiting? The plugin's port may be taken: change it in the plugin's options." },
+  };
+
+  // inTime: what promise settles to, or null after ms
+  const inTime = (promise, ms) => Promise.race([
+    Promise.resolve(promise).then((v) => v ?? null, () => null),
+    new Promise((done) => setTimeout(() => done(null), ms)),
+  ]);
+  // address: an http(s) one, resolved against the page's own; null when it
+  // isn't one. (An empty address would resolve to the page itself.)
+  const address = (given, base) => {
+    if (typeof given !== "string" || given.trim() === "") return null;
+    try {
+      const url = new URL(given, base);
+      return /^https?:$/.test(url.protocol) ? url.href : null;
+    } catch { return null; }
+  };
+
+  // where(magpie, href, language) is { url, words }: the service's address
+  // with the window's language and theme, and the words in that language.
+  async function where(magpie, href, language = "") {
+    let lang = "", dark = null, service = "";
+    let port = DEFAULT_PORT;
+    if (magpie) {
+      const theme = await inTime(magpie.ready, 2500);
+      if (theme) {
+        lang = String(theme.lang || "");
+        dark = typeof theme.dark === "boolean" ? theme.dark : null;
+      }
+      const n = Number((await inTime(magpie.options?.get?.(), 1000))?.port);
+      if (Number.isInteger(n) && n > 0 && n < 65536) port = n;
+      service = address(magpie.service, href) ?? "";
+    }
+    const zh = /^zh/i.test(lang || language || "");
+    const url = new URL(service || `http://127.0.0.1:${port}/`);
+    url.searchParams.set("lang", zh ? "zh" : "en");
+    if (dark !== null) url.searchParams.set("theme", dark ? "dark" : "light");
+    return { url: url.href, words: zh ? WORDS.zh : WORDS.en };
+  }
+
+  return { DEFAULT_PORT, where };
+})();
