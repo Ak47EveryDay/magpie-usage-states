@@ -75,6 +75,10 @@ the one process it already runs for plugins — starts for the page, on
 `127.0.0.1` alone. It is a single Node http server in the plugin's folder, not a
 separate program to install or run: magpie starts it with the plugin and stops it
 with magpie, and `magpie plugin rm` takes it away.
+Nothing in it holds a magpie update back: magpie ends the host before it runs
+its new version, and the next one starts the service again. Should the port
+still be taken as the host starts — by the host magpie is retiring — the
+plugin is loaded all the same and takes the port once that one lets go of it.
 
 The host part:
 
@@ -134,6 +138,7 @@ Plugins (each `magpie` command in a terminal loads a folder as it is now).
 - **装**：`magpie plugin add github:Ak47EveryDay/magpie-usage-states`（需要 magpie 0.1.1996 以上），页面在侧栏「插件」下。
 - **指定团队**：在本页不用填任何东西。在 magpie 里打开对应的智谱 / Z.ai 供应商，填上团队的**组织 ID 和项目 ID**（即 `providers.json` 里的 `zhipuTeam`），本页会读取。
 - **安全**：Key 和团队 ID 只留在 magpie 插件宿主的进程里，不交给页面；发出的请求只有到智谱额度接口的查询，不写任何文件。
+- **不影响 magpie 更新**：magpie 更新前会先收掉插件宿主，新版起来后再把本插件的服务拉起来；服务只在 127.0.0.1 的一个端口上监听，不占网关的任何请求。
 - **做不到的**：本页只负责显示，不改变 magpie 自己的路由——magpie 仍按个人套餐的读数判断团队 Key 能不能用。
 
 ## Licence

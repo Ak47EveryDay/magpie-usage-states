@@ -1,6 +1,6 @@
 {
   "name": "magpie-usage-states",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A page for magpie: every account's allowance as one table, each row coloured by its state — at work, used up, switched off — and a Zhipu / Z.ai team plan's own quota",
   "type": "module",
   "main": "./index.mjs",

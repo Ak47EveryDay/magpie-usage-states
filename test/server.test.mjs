@@ -132,12 +132,27 @@ test("the state: a team's windows for a provider that names its team, and never 
   for (const secret of ["fake-team-key", "org-fake", "proj-fake"]) assert.ok(!told.includes(secret), `the page isn't told ${secret}`);
 });
 
-test("a port another of this plugin holds is reused; another program's is refused", async (t) => {
+test("a port another of this plugin holds is taken over once it lets go; another program's is refused", async (t) => {
   const first = await start(t);
   const again = await startServer({ port: first.port, configDir: tmpdir(), gateways: ["http://127.0.0.1:1"], fetchImpl: async () => json({}) });
-  assert.equal(again.reused, true);
+  t.after(() => again.close());
+  assert.equal(again.listening, false, "the first holds it");
+  assert.ok(again.key, "and this one has a key of its own for when it does");
+  assert.match((await raw(first.port, "/")).body, new RegExp(`content="${first.key}"`), "the first still serves the page");
+
+  await first.close();
+  let page = null;
+  for (let i = 0; i < 60 && !(page || "").body?.includes(`content="${again.key}"`); i++) {
+    await new Promise((done) => setTimeout(done, 100));
+    page = await raw(first.port, "/").catch(() => null);
+  }
+  assert.ok(page?.body.includes(`content="${again.key}"`), "taken over within seconds of the first letting go");
+  assert.equal(again.listening, true);
+  const state = JSON.parse((await raw(first.port, "/api/state", { "x-plugin-key": again.key })).body);
+  assert.ok(Array.isArray(state.rows));
+
   await again.close();
-  assert.equal(JSON.parse((await raw(first.port, "/api/ping")).body).service, NAME, "the first still holds it");
+  assert.equal(await raw(first.port, "/api/ping").then(() => "answered", () => "refused"), "refused", "and closed with it");
 
   const other = createServer((req, res) => { res.writeHead(200, { "Content-Type": "application/json" }); res.end('{"service":"something-else"}'); });
   await new Promise((done) => other.listen(0, "127.0.0.1", done));
